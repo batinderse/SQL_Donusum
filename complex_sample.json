@@ -1,0 +1,105 @@
+{
+  "sistem_bilgisi": {
+    "versiyon": 2.5,
+    "canli_mi": true,
+    "son_guncelleme": null,
+    "hata_kodu": 0
+  },
+  "sirket": {
+    "merkez": {
+      "iletisim": {
+        "adres": {
+          "koordinatlar": {
+            "enlem": 41.0082,
+            "boylam": 28.9784,
+            "yukseklik": null
+          },
+          "postaKodu": "34000",
+          "binaNo": 42
+        },
+        "telefonlar": {
+          "ana": "+905551234567",
+          "yedek": null
+        }
+      }
+    }
+  },
+  "operasyon_bolgeleri": [
+    {
+      "id": 101,
+      "kita": "Avrupa",
+      "ulke_detay": {
+        "ulke": "Almanya",
+        "nufus": 83000000,
+        "sehir_detay": {
+          "sehir": "Berlin",
+          "ilce_detay": {
+            "ilce": "Mitte",
+            "risk_faktoru": 1.2
+          }
+        }
+      }
+    },
+    {
+      "id": 102,
+      "kita": "Asya",
+      "ulke_detay": {
+        "ulke": "Turkiye",
+        "sehir_detay": {
+          "sehir": "Istanbul",
+          "ilce_detay": {
+            "ilce": "Kadikoy",
+            "risk_faktoru": 0.8,
+            "sahil_seridi": true
+          }
+        }
+      },
+      "gecici_durum": "aktif"
+    }
+  ],
+  "departmanlar": [
+    {
+      "kodu": "D-01",
+      "isim": "Ar-Ge",
+      "aktif": true,
+      "butce": 500000.50,
+      "ekipler": [
+        {
+          "ekipAdi": "Yapay Zeka",
+          "kisiSayisi": 5,
+          "kullanilanTeknolojiler": [
+            "Python",
+            "TensorFlow",
+            "CUDA"
+          ]
+        },
+        {
+          "ekipAdi": "Veri Analizi",
+          "kullanilanTeknolojiler": [
+            "SQL",
+            "Pandas"
+          ],
+          "gizliProje": true
+        }
+      ]
+    },
+    {
+      "kodu": "D-02",
+      "isim": "Pazarlama",
+      "aktif": false,
+      "ekipler": [
+        {
+          "ekipAdi": "Dijital",
+          "kisiSayisi": 3,
+          "kullanilanTeknolojiler": [
+            "SEO",
+            "Google Ads"
+          ],
+          "hariciDanisman": "Ahmet Yilmaz"
+        }
+      ],
+      "hariciAjans": "Creative Media Ltd.",
+      "butce": null
+    }
+  ]
+}

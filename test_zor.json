@@ -1,0 +1,94 @@
+{
+  "universite_id": 1,
+  "universite_adi": "Kocaeli Üniversitesi",
+  "kurulis": 1976,
+  "iletisim": {
+    "telefon": "0262 303 10 00",
+    "email": "info@kocaeli.edu.tr",
+    "adres": {
+      "sehir": "Kocaeli",
+      "ilce": "İzmit",
+      "mahalle": "Umuttepe",
+      "posta_kodu": "41380"
+    }
+  },
+  "fakulteler": [
+    {
+      "fakulte_id": 1,
+      "fakulte_adi": "Mühendislik Fakültesi",
+      "dekan": {
+        "ad": "Prof. Dr. Ali Veli",
+        "email": "dekan@kocaeli.edu.tr"
+      },
+      "bolumler": [
+        {
+          "bolum_id": 101,
+          "bolum_adi": "Bilgisayar Mühendisliği",
+          "kontenjan": 120,
+          "dersler": [
+            {
+              "ders_id": "BM301",
+              "ders_adi": "Veri Tabanı",
+              "kredi": 3,
+              "ogretim_uyesi": {
+                "ad": "Dr. Zeynep Çelik",
+                "unvan": "Doçent"
+              }
+            },
+            {
+              "ders_id": "BM302",
+              "ders_adi": "Algoritmalar",
+              "kredi": 4,
+              "ogretim_uyesi": {
+                "ad": "Dr. Hasan Şahin",
+                "unvan": "Profesör"
+              }
+            }
+          ]
+        },
+        {
+          "bolum_id": 102,
+          "bolum_adi": "Elektrik-Elektronik Mühendisliği",
+          "kontenjan": 100,
+          "dersler": [
+            {
+              "ders_id": "EE201",
+              "ders_adi": "Devre Analizi",
+              "kredi": 4,
+              "ogretim_uyesi": {
+                "ad": "Dr. Fatma Yıldız",
+                "unvan": "Profesör"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fakulte_id": 2,
+      "fakulte_adi": "İktisadi ve İdari Bilimler",
+      "dekan": {
+        "ad": "Prof. Dr. Mustafa Koç",
+        "email": "dekan2@kocaeli.edu.tr"
+      },
+      "bolumler": [
+        {
+          "bolum_id": 201,
+          "bolum_adi": "İşletme",
+          "kontenjan": 150,
+          "dersler": [
+            {
+              "ders_id": "IS101",
+              "ders_adi": "Muhasebe",
+              "kredi": 3,
+              "ogretim_uyesi": {
+                "ad": "Dr. Selin Arslan",
+                "unvan": "Doçent"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "department": "Engineering",
+  "location": "Istanbul",
+  "employees": [
+    {
+      "name": "Ali Yilmaz",
+      "age": 30,
+      "address": {
+        "city": "Istanbul",
+        "district": "Kadikoy"
+      },
+      "skills": ["Java", "SQL", "Spring"],
+      "projects": [
+        {"name": "Project A", "status": "Done"},
+        {"name": "Project B", "status": "In Progress"}
+      ]
+    },
+    {
+      "name": "Ayse Demir",
+      "age": 28,
+      "address": {
+        "city": "Ankara",
+        "district": "Cankaya"
+      },
+      "skills": ["Python", "Machine Learning"],
+      "projects": [
+        {"name": "Project C", "status": "Planning"}
+      ]
+    }
+  ]
+}

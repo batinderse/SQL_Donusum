@@ -1,0 +1,50 @@
+{
+  "sirket_id": 101,
+  "sirket_adi": "TechSoft A.Ş.",
+  "kurulis_yili": 2010,
+  "aktif": true,
+  "merkez": {
+    "ulke": "Türkiye",
+    "sehir": "Kocaeli",
+    "adres": {
+      "sokak": "Atatürk Caddesi No:5",
+      "posta_kodu": "41000"
+    }
+  },
+  "calisanlar": [
+    {
+      "id": 1,
+      "ad": "Ayşe Kara",
+      "pozisyon": "Yazılım Mühendisi",
+      "maas": 25000,
+      "beceriler": [
+        {"dil": "Java", "seviye": "İleri"},
+        {"dil": "Python", "seviye": "Orta"}
+      ]
+    },
+    {
+      "id": 2,
+      "ad": "Mehmet Demir",
+      "pozisyon": "Veritabanı Yöneticisi",
+      "maas": 28000,
+      "beceriler": [
+        {"dil": "SQL", "seviye": "İleri"},
+        {"dil": "MongoDB", "seviye": "Orta"}
+      ]
+    }
+  ],
+  "projeler": [
+    {
+      "proje_id": "P001",
+      "proje_adi": "E-Ticaret Sistemi",
+      "butce": 150000,
+      "durum": "Devam Ediyor"
+    },
+    {
+      "proje_id": "P002",
+      "proje_adi": "Mobil Uygulama",
+      "butce": 80000,
+      "durum": "Tamamlandı"
+    }
+  ]
+}

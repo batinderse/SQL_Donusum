@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "ad": "Ahmet Yılmaz",
+  "yas": 28,
+  "aktif": true,
+  "adres": {
+    "sehir": "Kocaeli",
+    "ilce": "İzmit",
+    "posta_kodu": "41000"
+  },
+  "telefonlar": [
+    {"tip": "ev", "numara": "0262 111 22 33"},
+    {"tip": "is", "numara": "0262 444 55 66"}
+  ]
+}
