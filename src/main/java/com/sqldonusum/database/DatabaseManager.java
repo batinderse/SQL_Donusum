@@ -9,9 +9,15 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class DatabaseManager {
     private static final String URL = "jdbc:sqlite:dynamic_data.db";
+    private Consumer<String> sqlListener;
+
+    public void setSqlListener(Consumer<String> sqlListener) {
+        this.sqlListener = sqlListener;
+    }
 
     public Connection connect() throws SQLException {
         return DriverManager.getConnection(URL);
@@ -19,6 +25,7 @@ public class DatabaseManager {
 
     public void executeSql(String sql) throws SQLException {
         System.out.println("SQL: " + sql);
+        if (sqlListener != null) sqlListener.accept(sql);
         try (Connection conn = connect();
              Statement stmt = conn.createStatement()) {
             stmt.execute(sql);
@@ -27,6 +34,7 @@ public class DatabaseManager {
 
     public int executeInsert(String sql, List<Object> params) throws SQLException {
         System.out.println("SQL: " + sql);
+        if (sqlListener != null) sqlListener.accept(sql);
         try (Connection conn = connect();
              PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             
@@ -92,6 +100,43 @@ public class DatabaseManager {
             }
         }
         return data;
+    }
+
+    public TableData executeQuery(String sql) throws SQLException {
+        System.out.println("SQL QUERY: " + sql);
+        if (sqlListener != null) sqlListener.accept(sql);
+        
+        TableData data = new TableData();
+        try (Connection conn = connect();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            
+            ResultSetMetaData meta = rs.getMetaData();
+            int columnCount = meta.getColumnCount();
+            
+            for (int i = 1; i <= columnCount; i++) {
+                data.columns.add(meta.getColumnName(i));
+            }
+            
+            while (rs.next()) {
+                List<Object> row = new ArrayList<>();
+                for (int i = 1; i <= columnCount; i++) {
+                    row.add(rs.getObject(i));
+                }
+                data.rows.add(row);
+            }
+        }
+        return data;
+    }
+
+    public int executeUpdate(String sql) throws SQLException {
+        System.out.println("SQL UPDATE: " + sql);
+        if (sqlListener != null) sqlListener.accept(sql);
+        
+        try (Connection conn = connect();
+             Statement stmt = conn.createStatement()) {
+            return stmt.executeUpdate(sql);
+        }
     }
 
     public static class TableData {

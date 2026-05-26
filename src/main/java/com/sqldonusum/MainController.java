@@ -27,7 +27,30 @@ public class MainController {
     @FXML
     private TabPane tablesTabPane;
 
+    @FXML
+    private TextArea sqlLogArea;
+
+    @FXML
+    private TextArea queryInputArea;
+
+    @FXML
+    private TableView<List<Object>> queryResultTable;
+
+    @FXML
+    private Label queryErrorLabel;
+
     private DatabaseManager dbManager = new DatabaseManager();
+
+    @FXML
+    public void initialize() {
+        dbManager.setSqlListener(sql -> {
+            javafx.application.Platform.runLater(() -> {
+                if (sqlLogArea != null) {
+                    sqlLogArea.appendText(sql + "\n");
+                }
+            });
+        });
+    }
 
     @FXML
     public void handleLoadJson() {
@@ -57,6 +80,47 @@ public class MainController {
             alert.showAndWait();
         } catch (Exception e) {
             showError("Database Error", e.getMessage());
+        }
+    }
+
+    @FXML
+    public void handleRunQuery() {
+        String sql = queryInputArea.getText();
+        if (sql == null || sql.trim().isEmpty()) {
+            return;
+        }
+        
+        queryErrorLabel.setText("");
+        queryErrorLabel.setStyle("");
+        queryResultTable.getColumns().clear();
+        queryResultTable.getItems().clear();
+        
+        try {
+            String upperSql = sql.trim().toUpperCase();
+            if (upperSql.startsWith("SELECT")) {
+                DatabaseManager.TableData data = dbManager.executeQuery(sql);
+                
+                for (int i = 0; i < data.columns.size(); i++) {
+                    final int colIndex = i;
+                    TableColumn<List<Object>, String> column = new TableColumn<>(data.columns.get(i));
+                    column.setCellValueFactory(cellData -> {
+                        Object val = cellData.getValue().get(colIndex);
+                        return new SimpleStringProperty(val == null ? "NULL" : val.toString());
+                    });
+                    queryResultTable.getColumns().add(column);
+                }
+                
+                queryResultTable.getItems().addAll(data.rows);
+                queryErrorLabel.setText("Query executed successfully.");
+                queryErrorLabel.setStyle("-fx-text-fill: green;");
+            } else {
+                int affected = dbManager.executeUpdate(sql);
+                queryErrorLabel.setText(affected + " rows affected.");
+                queryErrorLabel.setStyle("-fx-text-fill: green;");
+            }
+        } catch (Exception e) {
+            queryErrorLabel.setText("Error: " + e.getMessage());
+            queryErrorLabel.setStyle("-fx-text-fill: red;");
         }
     }
 
