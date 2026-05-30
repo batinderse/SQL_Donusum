@@ -29,7 +29,7 @@ public class MainController {
 
     @FXML
     private TextArea sqlLogArea;
-
+    // arayuze baglanma
     @FXML
     private TextArea queryInputArea;
 
@@ -42,25 +42,25 @@ public class MainController {
     private DatabaseManager dbManager = new DatabaseManager();
 
     @FXML
-    public void initialize() {
+    public void initialize() { // DatabaseManager'a listener bağlar
         dbManager.setSqlListener(sql -> {
             javafx.application.Platform.runLater(() -> {
                 if (sqlLogArea != null) {
                     sqlLogArea.appendText(sql + "\n");
                 }
             });
-        });
+        }); // SQL query'lerini dinler ve SQL log alanına yazar.
     }
 
     @FXML
-    public void handleLoadJson() {
+    public void handleLoadJson() { // JSON dosyasını yükler
         FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Select JSON File");
-        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON Files", "*.json"));
-        
+        fileChooser.setTitle("JSON dosyası yükle");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON dosyaları", "*.json"));
+
         Stage stage = (Stage) jsonTreeView.getScene().getWindow();
         File file = fileChooser.showOpenDialog(stage);
-        
+
         if (file != null) {
             processJsonFile(file);
         }
@@ -72,14 +72,14 @@ public class MainController {
             dbManager.resetDatabase();
             tablesTabPane.getTabs().clear();
             jsonTreeView.setRoot(null);
-            
+
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Database Reset");
+            alert.setTitle("Veritabanı tamamen sıfırlandı");
             alert.setHeaderText(null);
-            alert.setContentText("All tables have been successfully dropped.");
+            alert.setContentText("Tüm tablolar başarıyla silindi.");
             alert.showAndWait();
         } catch (Exception e) {
-            showError("Database Error", e.getMessage());
+            showError("Veritabanı hatası", e.getMessage());
         }
     }
 
@@ -89,17 +89,18 @@ public class MainController {
         if (sql == null || sql.trim().isEmpty()) {
             return;
         }
-        
+
         queryErrorLabel.setText("");
         queryErrorLabel.setStyle("");
         queryResultTable.getColumns().clear();
         queryResultTable.getItems().clear();
-        
+
         try {
             String upperSql = sql.trim().toUpperCase();
             if (upperSql.startsWith("SELECT")) {
                 DatabaseManager.TableData data = dbManager.executeQuery(sql);
-                
+                // Sütun başlıklarını oluştur VE Tabloview ekle
+
                 for (int i = 0; i < data.columns.size(); i++) {
                     final int colIndex = i;
                     TableColumn<List<Object>, String> column = new TableColumn<>(data.columns.get(i));
@@ -109,48 +110,48 @@ public class MainController {
                     });
                     queryResultTable.getColumns().add(column);
                 }
-                
+
                 queryResultTable.getItems().addAll(data.rows);
-                queryErrorLabel.setText("Query executed successfully.");
+                queryErrorLabel.setText("Sorgu başarıyla çalıştı.");
                 queryErrorLabel.setStyle("-fx-text-fill: green;");
             } else {
                 int affected = dbManager.executeUpdate(sql);
-                queryErrorLabel.setText(affected + " rows affected.");
+                queryErrorLabel.setText(affected + " satır etkilendi.");
                 queryErrorLabel.setStyle("-fx-text-fill: green;");
             }
         } catch (Exception e) {
-            queryErrorLabel.setText("Error: " + e.getMessage());
+            queryErrorLabel.setText("Hata: " + e.getMessage());
             queryErrorLabel.setStyle("-fx-text-fill: red;");
         }
     }
 
     private void processJsonFile(File file) {
         try (FileReader reader = new FileReader(file)) {
-            // Drop all previous tables to prevent data accumulation or schema mismatch
+            // once temızler
             dbManager.resetDatabase();
-            
+
             JsonElement rootElement = JsonParser.parseReader(reader);
-            
-            // 1. Display in TreeView
+
+            // TreeView için kök öğeyi oluştur
             TreeItem<String> rootItem = new TreeItem<>(file.getName());
             populateTreeView(rootItem, rootElement);
             jsonTreeView.setRoot(rootItem);
-            
-            // Extract base table name from filename
+
+            // Dosya adından tablo adını çıkar
             String baseTableName = file.getName().replace(".json", "").replaceAll("[^a-zA-Z0-9_]", "");
             if (baseTableName.isEmpty() || Character.isDigit(baseTableName.charAt(0))) {
                 baseTableName = "table_" + baseTableName;
             }
 
-            // 2. Convert and Insert into DB
+            // DB'ye dönüştür ve ekle
             JsonToSqlConverter converter = new JsonToSqlConverter();
             converter.processAndInsert(baseTableName, rootElement);
-            
-            // 3. Render TableViews
+
+            // Tabloları oluştur ve tabloview'lara ekle
             renderDatabaseTables();
 
         } catch (Exception e) {
-            showError("Processing Error", e.getMessage());
+            showError("İşlem hatası", e.getMessage());
             e.printStackTrace();
         }
     }
@@ -183,9 +184,10 @@ public class MainController {
             List<String> tables = dbManager.getAllTables();
             for (String tableName : tables) {
                 DatabaseManager.TableData data = dbManager.getTableData(tableName);
-                
+
                 TableView<List<Object>> tableView = new TableView<>();
-                
+                tableView.setPlaceholder(new Label("Tabloda sütun bulunamadı"));
+
                 for (int i = 0; i < data.columns.size(); i++) {
                     final int colIndex = i;
                     TableColumn<List<Object>, String> column = new TableColumn<>(data.columns.get(i));
@@ -195,15 +197,15 @@ public class MainController {
                     });
                     tableView.getColumns().add(column);
                 }
-                
+
                 tableView.getItems().addAll(data.rows);
-                
+
                 Tab tab = new Tab(tableName);
                 tab.setContent(tableView);
                 tablesTabPane.getTabs().add(tab);
             }
         } catch (Exception e) {
-            showError("Rendering Error", "Could not load tables from DB: " + e.getMessage());
+            showError("Görüntüleme hatası", "Tablolar veritabanından yüklenemedi: " + e.getMessage());
             e.printStackTrace();
         }
     }

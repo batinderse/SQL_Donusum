@@ -4,8 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class TableSchema {
+    // kolonların adlarını ve veri tiplerini tutar
     private String tableName;
-    // Map of columnName -> SQL Data Type (VARCHAR, INTEGER, REAL)
     private Map<String, String> columns;
     private String foreignKeyColumn;
 
@@ -23,8 +23,8 @@ public class TableSchema {
     }
 
     public void addColumn(String name, String type) {
-        // If column exists, we might need to "upgrade" its type if there is a conflict.
-        // For simplicity, we keep the broader type. String > Real > Integer
+        // kolon var ise veri tipini kontrol eder ve günceller.en genis veri tipi
+        // kazanır.
         if (columns.containsKey(name)) {
             String existingType = columns.get(name);
             if (!existingType.equals(type)) {
@@ -48,23 +48,24 @@ public class TableSchema {
     }
 
     public String generateCreateTableSql() {
+        // CREATE TABLE sorgusunu olusturur
         StringBuilder sql = new StringBuilder("CREATE TABLE IF NOT EXISTS \"");
         sql.append(tableName).append("\" (\n");
-        
+
         java.util.List<String> defs = new java.util.ArrayList<>();
         defs.add("    id INTEGER PRIMARY KEY AUTOINCREMENT");
-        
+        // burası foreign key buraya ekleniyor
         if (foreignKeyColumn != null && !foreignKeyColumn.isEmpty()) {
             defs.add("    \"" + foreignKeyColumn + "\" INTEGER");
         }
-
+        // tablonun kolonlarını ekler
         for (Map.Entry<String, String> entry : columns.entrySet()) {
             defs.add("    \"" + entry.getKey() + "\" " + entry.getValue());
         }
-        
-        sql.append(String.join(",\n", defs));
-        sql.append("\n);");
-        
+        // sorguyu sonlandırır
+        sql.append(String.join(",\n", defs)); // virgülleri ekler aralarına
+        sql.append("\n);"); // parantezi kapatır
+
         String finalSql = sql.toString();
         System.out.println("Generated CREATE TABLE SQL:\n" + finalSql);
         return finalSql;

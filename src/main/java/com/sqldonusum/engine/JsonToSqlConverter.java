@@ -25,23 +25,34 @@ public class JsonToSqlConverter {
 
     public void processAndInsert(String rootTableName, JsonElement rootElement) throws SQLException {
         schemas.clear();
-        
-        // 1. Discover Schema
+
+        // şemayı keşfet
         discoverSchema(rootTableName, rootElement, null);
 
-        // 2. Create Tables
+        // tabloları oluştur
         for (TableSchema schema : schemas.values()) {
             dbManager.executeSql(schema.generateCreateTableSql());
         }
 
-        // 3. Insert Data
-        if (rootElement.isJsonArray()) {
-            JsonArray array = rootElement.getAsJsonArray();
-            for (JsonElement element : array) {
-                insertData(rootTableName, element, -1);
+        // Verileri ekle
+        java.sql.Connection conn = dbManager.connect();
+        boolean autoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try {
+            if (rootElement.isJsonArray()) {
+                JsonArray array = rootElement.getAsJsonArray();
+                for (JsonElement element : array) {
+                    insertData(rootTableName, element, -1);
+                }
+            } else if (rootElement.isJsonObject()) {
+                insertData(rootTableName, rootElement, -1);
             }
-        } else if (rootElement.isJsonObject()) {
-            insertData(rootTableName, rootElement, -1);
+            conn.commit(); // işlemleri kaydeder
+        } catch (SQLException e) {
+            conn.rollback(); // hata olursa geri alır
+            throw e;
+        } finally {
+            conn.setAutoCommit(autoCommit); // işlemleri geri alır
         }
     }
 
@@ -49,8 +60,9 @@ public class JsonToSqlConverter {
         TableSchema schema = schemas.computeIfAbsent(tableName, k -> {
             TableSchema newSchema = new TableSchema(k);
             if (foreignKey != null) {
-                newSchema.setForeignKeyColumn(foreignKey);
-            }
+                newSchema.setForeignKeyColumn(foreignKey); // foreign key sütunu belirler
+            } // JSON'u gezerek hangi tablolar ve kolonlar gerektiğini bulur. Array görünce
+              // kendi kendini tekrar çağırır (recursive).
             return newSchema;
         });
 
@@ -70,19 +82,19 @@ public class JsonToSqlConverter {
     private void discoverObjectSchema(TableSchema schema, JsonObject obj, String prefix) {
         for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
             String key = entry.getKey();
-            if (key.equalsIgnoreCase("id")) {
+            if (key.equalsIgnoreCase("id")) { // id kolonunu orijinal_id olarak değiştirir
                 key = "orijinal_id";
             }
             JsonElement val = entry.getValue();
             String columnName = prefix.isEmpty() ? key : prefix + "_" + key;
 
-            if (val.isJsonPrimitive() || val.isJsonNull()) {
+            if (val.isJsonPrimitive() || val.isJsonNull()) { // eğer ilkel veri ise
                 schema.addColumn(columnName, determineSqlType(val));
-            } else if (val.isJsonObject()) {
-                // Flatten nested objects
+            } else if (val.isJsonObject()) { // yoksa obje ise
+                // iç içe objeleri düzleştirir
                 discoverObjectSchema(schema, val.getAsJsonObject(), columnName);
-            } else if (val.isJsonArray()) {
-                // Create child table for array
+            } else if (val.isJsonArray()) { // yoksa array ise
+                // alt tablo oluşturur
                 String childTableName = schema.getTableName() + "_" + key;
                 discoverSchema(childTableName, val, schema.getTableName() + "_id");
             }
@@ -91,7 +103,7 @@ public class JsonToSqlConverter {
 
     private String determineSqlType(JsonElement element) {
         if (element.isJsonNull()) {
-            return "VARCHAR"; // Default fallback
+            return "VARCHAR"; // veritabanında veri yoksa VARCHAR olarak ayarlar
         }
         JsonPrimitive primitive = element.getAsJsonPrimitive();
         if (primitive.isNumber()) {
@@ -102,26 +114,26 @@ public class JsonToSqlConverter {
                 return "INTEGER";
             }
         } else if (primitive.isBoolean()) {
-            return "INTEGER"; // SQLite doesn't have a separate BOOLEAN class
+            return "INTEGER"; // sqlite boolean desteklemediği için int olarak ayarlar
         }
-        return "VARCHAR";
+        return "VARCHAR"; // sayı veya boolean değilse string olarak ayarlar
     }
 
     private void insertData(String tableName, JsonElement element, int parentId) throws SQLException {
-        TableSchema schema = schemas.get(tableName);
-        
-        if (element.isJsonObject()) {
+        TableSchema schema = schemas.get(tableName); // tablo şeması
+
+        if (element.isJsonObject()) { // eğer obje ise
             JsonObject obj = element.getAsJsonObject();
             Map<String, Object> flatData = new HashMap<>();
             Map<String, JsonArray> childArrays = new HashMap<>();
-            
-            flattenForInsert(obj, "", flatData, childArrays);
 
+            flattenForInsert(obj, "", flatData, childArrays); // verileri düzleştirir
+            // tablo oluşturur
             StringBuilder sql = new StringBuilder("INSERT INTO \"").append(tableName).append("\" (");
             StringBuilder placeholders = new StringBuilder("VALUES (");
             List<Object> params = new ArrayList<>();
 
-            if (schema.getForeignKeyColumn() != null && parentId != -1) {
+            if (schema.getForeignKeyColumn() != null && parentId != -1) { // foreign key varsa ekler
                 sql.append("\"").append(schema.getForeignKeyColumn()).append("\", ");
                 placeholders.append("?, ");
                 params.add(parentId);
@@ -135,12 +147,11 @@ public class JsonToSqlConverter {
                 }
             }
 
-            // Remove trailing commas
+            // virgülleri kaldırır
             if (params.isEmpty()) {
-                // If it's empty, we might just be inserting an empty row to get an ID
-                sql.setLength(sql.length() - 2); // Remove " ("
-                placeholders.setLength(placeholders.length() - 8); // Remove "VALUES ("
-                sql.append("DEFAULT VALUES");
+                sql.setLength(sql.length() - 2); // " (" kaldır
+                placeholders.setLength(placeholders.length() - 8); // "VALUES (" kaldır
+                sql.append("DEFAULT VALUES"); // default values ekle
             } else {
                 sql.setLength(sql.length() - 2);
                 placeholders.setLength(placeholders.length() - 2);
@@ -149,26 +160,25 @@ public class JsonToSqlConverter {
 
             int generatedId = dbManager.executeInsert(sql.toString(), params);
 
-            // Handle child arrays
+            // alt tabloları recursive olarak ekle
             for (Map.Entry<String, JsonArray> childEntry : childArrays.entrySet()) {
                 String childTableName = tableName + "_" + childEntry.getKey();
                 JsonArray array = childEntry.getValue();
                 for (JsonElement item : array) {
-                    if (item.isJsonPrimitive() || item.isJsonNull()) {
-                        // Array of primitives e.g. ["a", "b"]
+                    if (item.isJsonPrimitive() || item.isJsonNull()) { // primitive veya null ise
                         insertPrimitiveArrayItem(childTableName, schema.getTableName() + "_id", generatedId, item);
                     } else {
-                        insertData(childTableName, item, generatedId);
+                        insertData(childTableName, item, generatedId); // obje ise
                     }
                 }
             }
-        } else if (element.isJsonPrimitive() || element.isJsonNull()) {
-            // For root arrays of primitives, though rare.
+        } else if (element.isJsonPrimitive() || element.isJsonNull()) { // array ise
             insertPrimitiveArrayItem(tableName, schema.getForeignKeyColumn(), parentId, element);
         }
     }
 
-    private void flattenForInsert(JsonObject obj, String prefix, Map<String, Object> flatData, Map<String, JsonArray> childArrays) {
+    private void flattenForInsert(JsonObject obj, String prefix, Map<String, Object> flatData,
+            Map<String, JsonArray> childArrays) {
         for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
             String key = entry.getKey();
             if (key.equalsIgnoreCase("id")) {
@@ -179,23 +189,28 @@ public class JsonToSqlConverter {
 
             if (val.isJsonPrimitive()) {
                 JsonPrimitive p = val.getAsJsonPrimitive();
-                if (p.isNumber()) flatData.put(columnName, p.getAsNumber());
-                else if (p.isBoolean()) flatData.put(columnName, p.getAsBoolean() ? 1 : 0);
-                else flatData.put(columnName, p.getAsString());
+                if (p.isNumber())
+                    flatData.put(columnName, p.getAsNumber());
+                else if (p.isBoolean())
+                    flatData.put(columnName, p.getAsBoolean() ? 1 : 0);
+                else
+                    flatData.put(columnName, p.getAsString());
             } else if (val.isJsonNull()) {
                 flatData.put(columnName, null);
             } else if (val.isJsonObject()) {
                 flattenForInsert(val.getAsJsonObject(), columnName, flatData, childArrays);
             } else if (val.isJsonArray()) {
-                // We keep the original key to form the child table name properly (tableName_key)
+                // Alt tablo adını düzgün oluşturmak için orijinal anahtarı sakla
+                // (tableName_key)
                 childArrays.put(key, val.getAsJsonArray());
             }
         }
     }
 
-    private void insertPrimitiveArrayItem(String tableName, String fkColumn, int parentId, JsonElement element) throws SQLException {
+    private void insertPrimitiveArrayItem(String tableName, String fkColumn, int parentId, JsonElement element)
+            throws SQLException {
         TableSchema schema = schemas.get(tableName);
-        
+
         StringBuilder sql = new StringBuilder("INSERT INTO \"").append(tableName).append("\" (");
         StringBuilder placeholders = new StringBuilder("VALUES (");
         List<Object> params = new ArrayList<>();
@@ -208,16 +223,19 @@ public class JsonToSqlConverter {
 
         sql.append("\"value\")");
         placeholders.append("?)");
-        
+
         sql.append(" ").append(placeholders);
-        
+
         if (element.isJsonNull()) {
             params.add(null);
         } else {
             JsonPrimitive p = element.getAsJsonPrimitive();
-            if (p.isNumber()) params.add(p.getAsNumber());
-            else if (p.isBoolean()) params.add(p.getAsBoolean() ? 1 : 0);
-            else params.add(p.getAsString());
+            if (p.isNumber())
+                params.add(p.getAsNumber());
+            else if (p.isBoolean())
+                params.add(p.getAsBoolean() ? 1 : 0);
+            else
+                params.add(p.getAsString());
         }
 
         dbManager.executeInsert(sql.toString(), params);

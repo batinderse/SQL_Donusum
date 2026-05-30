@@ -18,8 +18,8 @@
             <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
          </padding>
          <children>
-            <Button mnemonicParsing="false" onAction="#handleLoadJson" text="Load JSON File" styleClass="btn-primary" />
-            <Button mnemonicParsing="false" onAction="#handleResetDb" text="Reset Database (DROP ALL)" styleClass="btn-danger" />
+            <Button mnemonicParsing="false" onAction="#handleLoadJson" text="JSON Dosyası Yükle" styleClass="btn-primary" />
+            <Button mnemonicParsing="false" onAction="#handleResetDb" text="Veritabanını Sıfırla" styleClass="btn-danger" />
          </children>
       </HBox>
    </top>
@@ -43,15 +43,19 @@
                   <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
                </padding>
                <children>
-                  <Label text="SQL Query Screen" style="-fx-font-weight: bold; -fx-font-size: 14px;" />
-                  <TextArea fx:id="queryInputArea" prefRowCount="3" promptText="Enter your SQL query here (e.g., SELECT * FROM table_name)..." />
+                  <Label text="SQL Sorgu Ekranı" style="-fx-font-weight: bold; -fx-font-size: 14px;" />
+                  <TextArea fx:id="queryInputArea" prefRowCount="3" promptText="SQL sorgunuzu buraya girin (örn: SELECT * FROM tablo_adi)..." />
                   <HBox spacing="10.0" alignment="CENTER_LEFT">
                      <children>
-                        <Button mnemonicParsing="false" onAction="#handleRunQuery" text="Run Query" styleClass="btn-primary" />
+                        <Button mnemonicParsing="false" onAction="#handleRunQuery" text="Sorguyu Çalıştır" styleClass="btn-primary" />
                         <Label fx:id="queryErrorLabel" />
                      </children>
                   </HBox>
-                  <TableView fx:id="queryResultTable" VBox.vgrow="ALWAYS" />
+                  <TableView fx:id="queryResultTable" VBox.vgrow="ALWAYS">
+                      <placeholder>
+                          <Label text="Tabloda sütun bulunamadı"/>
+                      </placeholder>
+                  </TableView>
                </children>
             </VBox>
          </items>
