@@ -14,58 +14,59 @@ import java.util.function.Consumer;
 public class DatabaseManager {
     private static final String URL = "jdbc:sqlite:dynamic_data.db";
     private Consumer<String> sqlListener;
-    private static Connection connection;
+    private static Connection conn;
 
     //
     public void setSqlListener(Consumer<String> sqlListener) { // SQL sorgularını dinler ve GUI'ye iletir.
         this.sqlListener = sqlListener;
     }
 
-    public Connection connect() throws SQLException { // Bağlantı yoksa açar, varsa mevcut olanı döner.
-        if (connection == null || connection.isClosed()) {
-            connection = DriverManager.getConnection(URL); // program sonlandıgında baglantıyı kapatır
+    public Connection connect() throws SQLException { // Bağlantı yoksa açar, varsa mevcut olanı döner. performansı
+                                                      // artırır
+        if (conn == null || conn.isClosed()) {
+            conn = DriverManager.getConnection(URL); // program sonlandıgında otomatik baglantıyı kapatır
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
-                    if (connection != null && !connection.isClosed()) { // baglantı acık mı kontrol eder.
-                        connection.close();
+                    if (conn != null && !conn.isClosed()) {
+                        conn.close();
                     }
                 } catch (SQLException e) {
                     e.printStackTrace();
                 }
             }));
         }
-        return connection;
+        return conn;
     }
 
     public void executeSql(String sql) throws SQLException { // Basit SQL komutlarını calıstırır
         System.out.println("SQL: " + sql);
         if (sqlListener != null)
             sqlListener.accept(sql);
-        Connection conn = connect();
-        try (Statement stmt = conn.createStatement()) {
-            stmt.execute(sql);
+        Connection c = connect();
+        try (Statement st = c.createStatement()) {
+            st.execute(sql);
         }
     }
 
-    public int executeInsert(String sql, List<Object> params) throws SQLException { // INSERT çalıştırır ve eklenen
-                                                                                    // satırın id'sini döner. Bu id
-                                                                                    // child tablolara foreign key
-                                                                                    // olarak verilir.
+    public int executeInsert(String sql, List<Object> prm) throws SQLException { // INSERT çalıştırır ve eklenen
+                                                                                 // satırın id'sini döner. Bu id
+                                                                                 // child tablolara foreign key
+                                                                                 // olarak verilir.
         System.out.println("SQL: " + sql);
         if (sqlListener != null)
             sqlListener.accept(sql);
-        Connection conn = connect();
-        try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        Connection c = connect();
+        try (PreparedStatement pst = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            for (int i = 0; i < params.size(); i++) {
-                pstmt.setObject(i + 1, params.get(i));
+            for (int i = 0; i < prm.size(); i++) {
+                pst.setObject(i + 1, prm.get(i));
             }
 
-            pstmt.executeUpdate();
+            pst.executeUpdate();
 
-            try (ResultSet rs = pstmt.getGeneratedKeys()) {
-                if (rs.next()) {
-                    return rs.getInt(1);
+            try (ResultSet res = pst.getGeneratedKeys()) {
+                if (res.next()) {
+                    return res.getInt(1);
                 }
             }
         }
@@ -73,52 +74,52 @@ public class DatabaseManager {
     }
 
     public List<String> getAllTables() throws SQLException {
-        List<String> tables = new ArrayList<>();
+        List<String> tbls = new ArrayList<>();
         String sql = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'";
-        Connection conn = connect();
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                tables.add(rs.getString("name"));
+        Connection c = connect();
+        try (Statement st = c.createStatement();
+                ResultSet res = st.executeQuery(sql)) {
+            while (res.next()) {
+                tbls.add(res.getString("name"));
             }
         }
-        return tables;
+        return tbls;
     }
 
     public void resetDatabase() throws SQLException { // Veritabanını temizler
-        List<String> tables = getAllTables();
-        Connection conn = connect();
-        try (Statement stmt = conn.createStatement()) {
-            for (String table : tables) {
-                stmt.execute("DROP TABLE IF EXISTS " + table);
+        List<String> tbls = getAllTables();
+        Connection c = connect();
+        try (Statement st = c.createStatement()) {
+            for (String tbl : tbls) {
+                st.execute("DROP TABLE IF EXISTS " + tbl);
             }
         }
     }
 
-    public TableData getTableData(String tableName) throws SQLException {
-        TableData data = new TableData();
-        String sql = "SELECT * FROM " + tableName;
+    public TableData getTableData(String tblName) throws SQLException { // Tablo içeriğini okur ve döndürür
+        TableData td = new TableData();
+        String sql = "SELECT * FROM " + tblName;
 
-        Connection conn = connect();
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        Connection c = connect();
+        try (Statement st = c.createStatement();
+                ResultSet res = st.executeQuery(sql)) {
 
-            ResultSetMetaData meta = rs.getMetaData();
-            int columnCount = meta.getColumnCount();
+            ResultSetMetaData meta = res.getMetaData();
+            int colCnt = meta.getColumnCount();
 
-            for (int i = 1; i <= columnCount; i++) {
-                data.columns.add(meta.getColumnName(i));
+            for (int i = 1; i <= colCnt; i++) {
+                td.columns.add(meta.getColumnName(i));
             }
 
-            while (rs.next()) {
+            while (res.next()) {
                 List<Object> row = new ArrayList<>();
-                for (int i = 1; i <= columnCount; i++) {
-                    row.add(rs.getObject(i));
+                for (int i = 1; i <= colCnt; i++) {
+                    row.add(res.getObject(i));
                 }
-                data.rows.add(row);
+                td.rows.add(row);
             }
         }
-        return data;
+        return td;
     }
 
     public TableData executeQuery(String sql) throws SQLException { // Genel sorgu çalıştırır (SELECT, JOIN vb.)
@@ -126,27 +127,27 @@ public class DatabaseManager {
         if (sqlListener != null)
             sqlListener.accept(sql);
 
-        TableData data = new TableData();
-        Connection conn = connect();
-        try (Statement stmt = conn.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        TableData td = new TableData();
+        Connection c = connect();
+        try (Statement st = c.createStatement();
+                ResultSet res = st.executeQuery(sql)) {
 
-            ResultSetMetaData meta = rs.getMetaData();
-            int columnCount = meta.getColumnCount();
+            ResultSetMetaData meta = res.getMetaData();
+            int colCnt = meta.getColumnCount();
 
-            for (int i = 1; i <= columnCount; i++) {
-                data.columns.add(meta.getColumnName(i));
+            for (int i = 1; i <= colCnt; i++) {
+                td.columns.add(meta.getColumnName(i));
             }
 
-            while (rs.next()) {
+            while (res.next()) {
                 List<Object> row = new ArrayList<>();
-                for (int i = 1; i <= columnCount; i++) {
-                    row.add(rs.getObject(i));
+                for (int i = 1; i <= colCnt; i++) {
+                    row.add(res.getObject(i));
                 }
-                data.rows.add(row);
+                td.rows.add(row);
             }
         }
-        return data;
+        return td;
     }
 
     public int executeUpdate(String sql) throws SQLException { // UPDATE, DELETE sorgularını çalıştırır.
@@ -154,9 +155,9 @@ public class DatabaseManager {
         if (sqlListener != null)
             sqlListener.accept(sql);
 
-        Connection conn = connect();
-        try (Statement stmt = conn.createStatement()) {
-            return stmt.executeUpdate(sql);
+        Connection c = connect();
+        try (Statement st = c.createStatement()) {
+            return st.executeUpdate(sql);
         }
     }
 

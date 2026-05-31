@@ -5,69 +5,74 @@ import java.util.Map;
 
 public class TableSchema {
     // kolonların adlarını ve veri tiplerini tutar
-    private String tableName;
-    private Map<String, String> columns;
-    private String foreignKeyColumn;
+    private String tblName;
+    private Map<String, String> cols;
+    private String fkCol;
 
-    public TableSchema(String tableName) {
-        this.tableName = tableName;
-        this.columns = new LinkedHashMap<>();
+    public TableSchema(String tblName) {
+        this.tblName = tblName;
+        this.cols = new LinkedHashMap<>();
     }
 
     public String getTableName() {
-        return tableName;
+        return tblName;
     }
 
     public Map<String, String> getColumns() {
-        return columns;
+        return cols;
     }
 
     public void addColumn(String name, String type) {
         // kolon var ise veri tipini kontrol eder ve günceller.en genis veri tipi
         // kazanır.
-        if (columns.containsKey(name)) {
-            String existingType = columns.get(name);
-            if (!existingType.equals(type)) {
-                if ("VARCHAR".equals(type) || "VARCHAR".equals(existingType)) {
-                    columns.put(name, "VARCHAR");
-                } else if ("REAL".equals(type) || "REAL".equals(existingType)) {
-                    columns.put(name, "REAL");
+        if (cols.containsKey(name)) {
+            String exType = cols.get(name);
+            if (!exType.equals(type)) {
+                if ("VARCHAR".equals(type) || "VARCHAR".equals(exType)) {
+                    cols.put(name, "VARCHAR");
+                } else if ("REAL".equals(type) || "REAL".equals(exType)) {
+                    cols.put(name, "REAL");
                 }
             }
         } else {
-            columns.put(name, type);
+            cols.put(name, type);
         }
     }
 
     public String getForeignKeyColumn() {
-        return foreignKeyColumn;
+        return fkCol;
     }
 
-    public void setForeignKeyColumn(String foreignKeyColumn) {
-        this.foreignKeyColumn = foreignKeyColumn;
+    public void setForeignKeyColumn(String fkCol) {
+        this.fkCol = fkCol;
     }
 
     public String generateCreateTableSql() {
         // CREATE TABLE sorgusunu olusturur
         StringBuilder sql = new StringBuilder("CREATE TABLE IF NOT EXISTS \"");
-        sql.append(tableName).append("\" (\n");
+        sql.append(tblName).append("\" (\n");
 
         java.util.List<String> defs = new java.util.ArrayList<>();
         defs.add("    id INTEGER PRIMARY KEY AUTOINCREMENT");
         // burası foreign key buraya ekleniyor
-        if (foreignKeyColumn != null && !foreignKeyColumn.isEmpty()) {
-            defs.add("    \"" + foreignKeyColumn + "\" INTEGER");
+        if (fkCol != null && !fkCol.isEmpty()) {
+            defs.add("    \"" + fkCol + "\" INTEGER");
         }
         // tablonun kolonlarını ekler
-        for (Map.Entry<String, String> entry : columns.entrySet()) {
+        for (Map.Entry<String, String> entry : cols.entrySet()) {
             defs.add("    \"" + entry.getKey() + "\" " + entry.getValue());
         }
         // sorguyu sonlandırır
-        sql.append(String.join(",\n", defs)); // virgülleri ekler aralarına
+        for (int i = 0; i < defs.size(); i++) {
+            sql.append(defs.get(i));
+            if (i < defs.size() - 1) {
+                sql.append(",\n");
+            }
+        }
         sql.append("\n);"); // parantezi kapatır
 
-        String finalSql = sql.toString();
-        System.out.println("Generated CREATE TABLE SQL:\n" + finalSql);
-        return finalSql;
+        String resSql = sql.toString();
+        System.out.println("Generated CREATE TABLE SQL:\n" + resSql);
+        return resSql;
     }
 }

@@ -39,11 +39,11 @@ public class MainController {
     @FXML
     private Label queryErrorLabel;
 
-    private DatabaseManager dbManager = new DatabaseManager();
+    private DatabaseManager dbMgr = new DatabaseManager();
 
     @FXML
     public void initialize() { // DatabaseManager'a listener bağlar
-        dbManager.setSqlListener(sql -> {
+        dbMgr.setSqlListener(sql -> {
             javafx.application.Platform.runLater(() -> {
                 if (sqlLogArea != null) {
                     sqlLogArea.appendText(sql + "\n");
@@ -54,22 +54,22 @@ public class MainController {
 
     @FXML
     public void handleLoadJson() { // JSON dosyasını yükler
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("JSON dosyası yükle");
-        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON dosyaları", "*.json"));
+        FileChooser fc = new FileChooser();
+        fc.setTitle("JSON dosyası yükle");
+        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON dosyaları", "*.json"));
 
-        Stage stage = (Stage) jsonTreeView.getScene().getWindow();
-        File file = fileChooser.showOpenDialog(stage);
+        Stage stg = (Stage) jsonTreeView.getScene().getWindow();
+        File f = fc.showOpenDialog(stg);
 
-        if (file != null) {
-            processJsonFile(file);
+        if (f != null) {
+            processJsonFile(f);
         }
     }
 
     @FXML
     public void handleResetDb() {
         try {
-            dbManager.resetDatabase();
+            dbMgr.resetDatabase();
             tablesTabPane.getTabs().clear();
             jsonTreeView.setRoot(null);
 
@@ -96,27 +96,27 @@ public class MainController {
         queryResultTable.getItems().clear();
 
         try {
-            String upperSql = sql.trim().toUpperCase();
-            if (upperSql.startsWith("SELECT")) {
-                DatabaseManager.TableData data = dbManager.executeQuery(sql);
+            String uSql = sql.trim().toUpperCase();
+            if (uSql.startsWith("SELECT")) {
+                DatabaseManager.TableData data = dbMgr.executeQuery(sql);
                 // Sütun başlıklarını oluştur VE Tabloview ekle
 
                 for (int i = 0; i < data.columns.size(); i++) {
-                    final int colIndex = i;
-                    TableColumn<List<Object>, String> column = new TableColumn<>(data.columns.get(i));
-                    column.setCellValueFactory(cellData -> {
-                        Object val = cellData.getValue().get(colIndex);
+                    final int colIdx = i;
+                    TableColumn<List<Object>, String> col = new TableColumn<>(data.columns.get(i));
+                    col.setCellValueFactory(cell -> {
+                        Object val = cell.getValue().get(colIdx);
                         return new SimpleStringProperty(val == null ? "NULL" : val.toString());
                     });
-                    queryResultTable.getColumns().add(column);
+                    queryResultTable.getColumns().add(col);
                 }
 
                 queryResultTable.getItems().addAll(data.rows);
                 queryErrorLabel.setText("Sorgu başarıyla çalıştı.");
                 queryErrorLabel.setStyle("-fx-text-fill: green;");
             } else {
-                int affected = dbManager.executeUpdate(sql);
-                queryErrorLabel.setText(affected + " satır etkilendi.");
+                int aff = dbMgr.executeUpdate(sql);
+                queryErrorLabel.setText(aff + " satır etkilendi.");
                 queryErrorLabel.setStyle("-fx-text-fill: green;");
             }
         } catch (Exception e) {
@@ -125,27 +125,27 @@ public class MainController {
         }
     }
 
-    private void processJsonFile(File file) {
-        try (FileReader reader = new FileReader(file)) {
+    private void processJsonFile(File f) {
+        try (FileReader fr = new FileReader(f)) {
             // once temızler
-            dbManager.resetDatabase();
+            dbMgr.resetDatabase();
 
-            JsonElement rootElement = JsonParser.parseReader(reader);
+            JsonElement rootEl = JsonParser.parseReader(fr);
 
             // TreeView için kök öğeyi oluştur
-            TreeItem<String> rootItem = new TreeItem<>(file.getName());
-            populateTreeView(rootItem, rootElement);
+            TreeItem<String> rootItem = new TreeItem<>(f.getName());
+            populateTreeView(rootItem, rootEl);
             jsonTreeView.setRoot(rootItem);
 
             // Dosya adından tablo adını çıkar
-            String baseTableName = file.getName().replace(".json", "").replaceAll("[^a-zA-Z0-9_]", "");
-            if (baseTableName.isEmpty() || Character.isDigit(baseTableName.charAt(0))) {
-                baseTableName = "table_" + baseTableName;
+            String baseTbl = f.getName().replace(".json", "").replaceAll("[^a-zA-Z0-9_]", "");
+            if (baseTbl.isEmpty() || Character.isDigit(baseTbl.charAt(0))) {
+                baseTbl = "table_" + baseTbl;
             }
 
             // DB'ye dönüştür ve ekle
-            JsonToSqlConverter converter = new JsonToSqlConverter();
-            converter.processAndInsert(baseTableName, rootElement);
+            JsonToSqlConverter conv = new JsonToSqlConverter();
+            conv.processAndInsert(baseTbl, rootEl);
 
             // Tabloları oluştur ve tabloview'lara ekle
             renderDatabaseTables();
@@ -156,52 +156,52 @@ public class MainController {
         }
     }
 
-    private void populateTreeView(TreeItem<String> parentItem, JsonElement element) {
-        if (element.isJsonObject()) {
-            JsonObject obj = element.getAsJsonObject();
-            for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
+    private void populateTreeView(TreeItem<String> pItem, JsonElement el) {
+        if (el.isJsonObject()) {
+            JsonObject o = el.getAsJsonObject();
+            for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
                 TreeItem<String> item = new TreeItem<>(entry.getKey());
-                parentItem.getChildren().add(item);
+                pItem.getChildren().add(item);
                 populateTreeView(item, entry.getValue());
             }
-        } else if (element.isJsonArray()) {
-            JsonArray array = element.getAsJsonArray();
-            for (int i = 0; i < array.size(); i++) {
+        } else if (el.isJsonArray()) {
+            JsonArray arr = el.getAsJsonArray();
+            for (int i = 0; i < arr.size(); i++) {
                 TreeItem<String> item = new TreeItem<>("[" + i + "]");
-                parentItem.getChildren().add(item);
-                populateTreeView(item, array.get(i));
+                pItem.getChildren().add(item);
+                populateTreeView(item, arr.get(i));
             }
-        } else if (element.isJsonPrimitive()) {
-            parentItem.setValue(parentItem.getValue() + " : " + element.getAsString());
-        } else if (element.isJsonNull()) {
-            parentItem.setValue(parentItem.getValue() + " : null");
+        } else if (el.isJsonPrimitive()) {
+            pItem.setValue(pItem.getValue() + " : " + el.getAsString());
+        } else if (el.isJsonNull()) {
+            pItem.setValue(pItem.getValue() + " : null");
         }
     }
 
     private void renderDatabaseTables() {
         tablesTabPane.getTabs().clear();
         try {
-            List<String> tables = dbManager.getAllTables();
-            for (String tableName : tables) {
-                DatabaseManager.TableData data = dbManager.getTableData(tableName);
+            List<String> tbls = dbMgr.getAllTables();
+            for (String tblName : tbls) {
+                DatabaseManager.TableData data = dbMgr.getTableData(tblName);
 
-                TableView<List<Object>> tableView = new TableView<>();
-                tableView.setPlaceholder(new Label("Tabloda sütun bulunamadı"));
+                TableView<List<Object>> tv = new TableView<>();
+                tv.setPlaceholder(new Label("Tabloda sütun bulunamadı"));
 
                 for (int i = 0; i < data.columns.size(); i++) {
-                    final int colIndex = i;
-                    TableColumn<List<Object>, String> column = new TableColumn<>(data.columns.get(i));
-                    column.setCellValueFactory(cellData -> {
-                        Object val = cellData.getValue().get(colIndex);
+                    final int colIdx = i;
+                    TableColumn<List<Object>, String> col = new TableColumn<>(data.columns.get(i));
+                    col.setCellValueFactory(cell -> {
+                        Object val = cell.getValue().get(colIdx);
                         return new SimpleStringProperty(val == null ? "NULL" : val.toString());
                     });
-                    tableView.getColumns().add(column);
+                    tv.getColumns().add(col);
                 }
 
-                tableView.getItems().addAll(data.rows);
+                tv.getItems().addAll(data.rows);
 
-                Tab tab = new Tab(tableName);
-                tab.setContent(tableView);
+                Tab tab = new Tab(tblName);
+                tab.setContent(tv);
                 tablesTabPane.getTabs().add(tab);
             }
         } catch (Exception e) {
@@ -210,11 +210,11 @@ public class MainController {
         }
     }
 
-    private void showError(String title, String message) {
+    private void showError(String title, String msg) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(title);
         alert.setHeaderText(null);
-        alert.setContentText(message);
+        alert.setContentText(msg);
         alert.showAndWait();
     }
 }
