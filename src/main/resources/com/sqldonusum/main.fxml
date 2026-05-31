@@ -8,6 +8,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
@@ -20,6 +21,7 @@
          <children>
             <Button mnemonicParsing="false" onAction="#handleLoadJson" text="JSON Dosyası Yükle" styleClass="btn-primary" />
             <Button mnemonicParsing="false" onAction="#handleResetDb" text="Veritabanını Sıfırla" styleClass="btn-danger" />
+            <Label fx:id="loadedFileLabel" text="Henüz bir dosya yüklenmedi." style="-fx-text-fill: gray; -fx-padding: 5 0 0 10;"/>
          </children>
       </HBox>
    </top>
@@ -28,13 +30,24 @@
          <items>
             <SplitPane dividerPositions="0.3">
                <items>
-                  <TreeView fx:id="jsonTreeView" prefHeight="200.0" prefWidth="200.0" />
-                  <SplitPane orientation="VERTICAL" dividerPositions="0.7">
-                     <items>
-                        <TabPane fx:id="tablesTabPane" prefHeight="200.0" prefWidth="200.0" tabClosingPolicy="UNAVAILABLE" />
-                        <TextArea fx:id="sqlLogArea" editable="false" prefHeight="100.0" style="-fx-font-family: monospace;" />
-                     </items>
-                  </SplitPane>
+                  <VBox spacing="5.0">
+                     <padding>
+                        <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
+                     </padding>
+                     <children>
+                        <Label text="JSON Ağacı" style="-fx-font-weight: bold;" />
+                        <TreeView fx:id="jsonTreeView" prefHeight="200.0" prefWidth="200.0" VBox.vgrow="ALWAYS" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="5.0">
+                     <padding>
+                        <Insets bottom="5.0" left="5.0" right="5.0" top="5.0" />
+                     </padding>
+                     <children>
+                        <Label text="Oluşturulan Tablolar" style="-fx-font-weight: bold;" />
+                        <TabPane fx:id="tablesTabPane" prefHeight="200.0" prefWidth="200.0" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" />
+                     </children>
+                  </VBox>
                </items>
             </SplitPane>
             
@@ -44,7 +57,8 @@
                </padding>
                <children>
                   <Label text="SQL Sorgu Ekranı" style="-fx-font-weight: bold; -fx-font-size: 14px;" />
-                  <TextArea fx:id="queryInputArea" prefRowCount="3" promptText="SQL sorgunuzu buraya girin (örn: SELECT * FROM tablo_adi)..." />
+                  <Separator />
+                  <TextArea fx:id="queryInputArea" prefRowCount="5" promptText="SQL sorgunuzu buraya girin (örn: SELECT * FROM tablo_adi)..." />
                   <HBox spacing="10.0" alignment="CENTER_LEFT">
                      <children>
                         <Button mnemonicParsing="false" onAction="#handleRunQuery" text="Sorguyu Çalıştır" styleClass="btn-primary" />

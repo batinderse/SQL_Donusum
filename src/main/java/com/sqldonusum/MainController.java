@@ -27,11 +27,12 @@ public class MainController {
     @FXML
     private TabPane tablesTabPane;
 
-    @FXML
-    private TextArea sqlLogArea;
     // arayuze baglanma
     @FXML
     private TextArea queryInputArea;
+
+    @FXML
+    private Label loadedFileLabel;
 
     @FXML
     private TableView<List<Object>> queryResultTable;
@@ -42,14 +43,8 @@ public class MainController {
     private DatabaseManager dbMgr = new DatabaseManager();
 
     @FXML
-    public void initialize() { // DatabaseManager'a listener bağlar
-        dbMgr.setSqlListener(sql -> {
-            javafx.application.Platform.runLater(() -> {
-                if (sqlLogArea != null) {
-                    sqlLogArea.appendText(sql + "\n");
-                }
-            });
-        }); // SQL query'lerini dinler ve SQL log alanına yazar.
+    public void initialize() { 
+        // Log alanı kaldırıldı, SQL dinleme kapatıldı
     }
 
     @FXML
@@ -72,6 +67,11 @@ public class MainController {
             dbMgr.resetDatabase();
             tablesTabPane.getTabs().clear();
             jsonTreeView.setRoot(null);
+            
+            if (loadedFileLabel != null) {
+                loadedFileLabel.setText("Henüz bir dosya yüklenmedi.");
+                loadedFileLabel.setStyle("-fx-text-fill: gray; -fx-padding: 5 0 0 10;");
+            }
 
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             alert.setTitle("Veritabanı tamamen sıfırlandı");
@@ -149,6 +149,11 @@ public class MainController {
 
             // Tabloları oluştur ve tabloview'lara ekle
             renderDatabaseTables();
+            
+            if (loadedFileLabel != null) {
+                loadedFileLabel.setText("Yüklenen dosya: " + f.getName());
+                loadedFileLabel.setStyle("-fx-text-fill: green; -fx-font-weight: bold; -fx-padding: 5 0 0 10;");
+            }
 
         } catch (Exception e) {
             showError("İşlem hatası", e.getMessage());

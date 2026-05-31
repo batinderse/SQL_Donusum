@@ -9,17 +9,11 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 public class DatabaseManager {
     private static final String URL = "jdbc:sqlite:dynamic_data.db";
-    private Consumer<String> sqlListener;
     private static Connection conn;
 
-    //
-    public void setSqlListener(Consumer<String> sqlListener) { // SQL sorgularını dinler ve GUI'ye iletir.
-        this.sqlListener = sqlListener;
-    }
 
     public Connection connect() throws SQLException { // Bağlantı yoksa açar, varsa mevcut olanı döner. performansı
                                                       // artırır
@@ -40,8 +34,6 @@ public class DatabaseManager {
 
     public void executeSql(String sql) throws SQLException { // Basit SQL komutlarını calıstırır
         System.out.println("SQL: " + sql);
-        if (sqlListener != null)
-            sqlListener.accept(sql);
         Connection c = connect();
         try (Statement st = c.createStatement()) {
             st.execute(sql);
@@ -53,8 +45,6 @@ public class DatabaseManager {
                                                                                  // child tablolara foreign key
                                                                                  // olarak verilir.
         System.out.println("SQL: " + sql);
-        if (sqlListener != null)
-            sqlListener.accept(sql);
         Connection c = connect();
         try (PreparedStatement pst = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
@@ -124,8 +114,6 @@ public class DatabaseManager {
 
     public TableData executeQuery(String sql) throws SQLException { // Genel sorgu çalıştırır (SELECT, JOIN vb.)
         System.out.println("SQL QUERY: " + sql);
-        if (sqlListener != null)
-            sqlListener.accept(sql);
 
         TableData td = new TableData();
         Connection c = connect();
@@ -152,8 +140,6 @@ public class DatabaseManager {
 
     public int executeUpdate(String sql) throws SQLException { // UPDATE, DELETE sorgularını çalıştırır.
         System.out.println("SQL UPDATE: " + sql);
-        if (sqlListener != null)
-            sqlListener.accept(sql);
 
         Connection c = connect();
         try (Statement st = c.createStatement()) {

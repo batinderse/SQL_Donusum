@@ -69,7 +69,7 @@ public class JsonToSqlConverter {
 
         if (el.isJsonObject()) {
             JsonObject o = el.getAsJsonObject();
-            discoverObjectSchema(sch, o, "");
+            discoverObjectSchema(sch, o, "", 0);
         } else if (el.isJsonArray()) {
             JsonArray arr = el.getAsJsonArray();
             for (JsonElement item : arr) {
@@ -80,7 +80,7 @@ public class JsonToSqlConverter {
         }
     }
 
-    private void discoverObjectSchema(TableSchema sch, JsonObject o, String pfx) {
+    private void discoverObjectSchema(TableSchema sch, JsonObject o, String pfx, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
             String k = entry.getKey();
             if (k.equalsIgnoreCase("id")) { // id kolonunu orijinal_id olarak değiştirir
@@ -92,8 +92,14 @@ public class JsonToSqlConverter {
             if (v.isJsonPrimitive() || v.isJsonNull()) { // eğer ilkel veri ise
                 sch.addColumn(colName, determineSqlType(v));
             } else if (v.isJsonObject()) { // yoksa obje ise
-                // iç içe objeleri düzleştirir
-                discoverObjectSchema(sch, v.getAsJsonObject(), colName);
+                if (depth >= 1) {
+                    // derin nested object (2+ katman) -> alt tablo oluştur
+                    String childTbl = sch.getTableName() + "_" + k;
+                    discoverSchema(childTbl, v, sch.getTableName() + "_id");
+                } else {
+                    // iç içe objeleri düzleştirir
+                    discoverObjectSchema(sch, v.getAsJsonObject(), colName, depth + 1);
+                }
             } else if (v.isJsonArray()) { // yoksa array ise
                 // alt tablo oluşturur
                 String childTbl = sch.getTableName() + "_" + k;
@@ -126,9 +132,9 @@ public class JsonToSqlConverter {
         if (el.isJsonObject()) { // eğer obje ise
             JsonObject o = el.getAsJsonObject();
             Map<String, Object> flat = new HashMap<>();
-            Map<String, JsonArray> cArr = new HashMap<>();
+            Map<String, JsonElement> children = new HashMap<>();
 
-            flattenForInsert(o, "", flat, cArr); // verileri düzleştirir
+            flattenForInsert(o, "", flat, children, 0); // verileri düzleştirir
             // tablo oluşturur
             StringBuilder sql = new StringBuilder("INSERT INTO \"").append(tblName).append("\" (");
             StringBuilder ph = new StringBuilder("VALUES (");
@@ -162,15 +168,21 @@ public class JsonToSqlConverter {
             int genId = dbMgr.executeInsert(sql.toString(), prm);
 
             // alt tabloları recursive olarak ekle
-            for (Map.Entry<String, JsonArray> cEntry : cArr.entrySet()) {
+            for (Map.Entry<String, JsonElement> cEntry : children.entrySet()) {
                 String childTbl = tblName + "_" + cEntry.getKey();
-                JsonArray arr = cEntry.getValue();
-                for (JsonElement item : arr) {
-                    if (item.isJsonPrimitive() || item.isJsonNull()) { // primitive veya null ise
-                        insertPrimitiveArrayItem(childTbl, sch.getTableName() + "_id", genId, item);
-                    } else {
-                        insertData(childTbl, item, genId); // obje ise
+                JsonElement childEl = cEntry.getValue();
+                
+                if (childEl.isJsonArray()) {
+                    JsonArray arr = childEl.getAsJsonArray();
+                    for (JsonElement item : arr) {
+                        if (item.isJsonPrimitive() || item.isJsonNull()) { // primitive veya null ise
+                            insertPrimitiveArrayItem(childTbl, sch.getTableName() + "_id", genId, item);
+                        } else {
+                            insertData(childTbl, item, genId); // obje ise
+                        }
                     }
+                } else if (childEl.isJsonObject()) {
+                    insertData(childTbl, childEl, genId);
                 }
             }
         } else if (el.isJsonPrimitive() || el.isJsonNull()) { // array ise
@@ -179,7 +191,7 @@ public class JsonToSqlConverter {
     }
 
     private void flattenForInsert(JsonObject o, String pfx, Map<String, Object> flat,
-            Map<String, JsonArray> cArr) {
+            Map<String, JsonElement> children, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
             String k = entry.getKey();
             if (k.equalsIgnoreCase("id")) {
@@ -199,11 +211,15 @@ public class JsonToSqlConverter {
             } else if (v.isJsonNull()) {
                 flat.put(colName, null);
             } else if (v.isJsonObject()) {
-                flattenForInsert(v.getAsJsonObject(), colName, flat, cArr);
+                if (depth >= 1) {
+                    children.put(k, v);
+                } else {
+                    flattenForInsert(v.getAsJsonObject(), colName, flat, children, depth + 1);
+                }
             } else if (v.isJsonArray()) {
                 // Alt tablo adını düzgün oluşturmak için orijinal anahtarı sakla
                 // (tableName_key)
-                cArr.put(k, v.getAsJsonArray());
+                children.put(k, v);
             }
         }
     }
