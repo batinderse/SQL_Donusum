@@ -1,0 +1,7 @@
+com\sqldonusum\database\DatabaseManager.class
+com\sqldonusum\engine\TableSchema.class
+com\sqldonusum\Launcher.class
+com\sqldonusum\database\DatabaseManager$TableData.class
+com\sqldonusum\MainController.class
+com\sqldonusum\engine\JsonToSqlConverter.class
+com\sqldonusum\App.class

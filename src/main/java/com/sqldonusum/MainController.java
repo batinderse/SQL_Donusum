@@ -114,10 +114,12 @@ public class MainController {
                 queryResultTable.getItems().addAll(data.rows);
                 queryErrorLabel.setText("Sorgu başarıyla çalıştı.");
                 queryErrorLabel.setStyle("-fx-text-fill: green;");
+                renderDatabaseTables();
             } else {
                 int aff = dbMgr.executeUpdate(sql);
-                queryErrorLabel.setText(aff + " satır etkilendi.");
+                queryErrorLabel.setText(aff + " satır eklendi.");
                 queryErrorLabel.setStyle("-fx-text-fill: green;");
+                renderDatabaseTables();
             }
         } catch (Exception e) {
             queryErrorLabel.setText("Hata: " + e.getMessage());
