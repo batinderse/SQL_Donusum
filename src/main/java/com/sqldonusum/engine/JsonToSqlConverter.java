@@ -26,15 +26,13 @@ public class JsonToSqlConverter {
     public void processAndInsert(String rootTbl, JsonElement rootEl) throws SQLException {
         schs.clear();
 
-        // şemayı keşfet
         discoverSchema(rootTbl, rootEl, null);
 
-        // tabloları oluştur
+    
         for (TableSchema sch : schs.values()) {
             dbMgr.executeSql(sch.generateCreateTableSql());
         }
 
-        // Verileri ekle
         java.sql.Connection conn = dbMgr.connect();
         boolean autoC = conn.getAutoCommit();
         conn.setAutoCommit(false);
@@ -47,12 +45,12 @@ public class JsonToSqlConverter {
             } else if (rootEl.isJsonObject()) {
                 insertData(rootTbl, rootEl, -1);
             }
-            conn.commit(); // işlemleri kaydeder
+            conn.commit(); 
         } catch (SQLException e) {
-            conn.rollback(); // hata olursa geri alır
+            conn.rollback(); 
             throw e;
         } finally {
-            conn.setAutoCommit(autoC); // işlemleri geri alır
+            conn.setAutoCommit(autoC); 
         }
     }
 
@@ -61,9 +59,8 @@ public class JsonToSqlConverter {
         if (sch == null) {
             sch = new TableSchema(tblName);
             if (fk != null) {
-                sch.setForeignKeyColumn(fk); // foreign key sütunu belirler
-            } // JSON'u gezerek hangi tablolar ve kolonlar gerektiğini bulur. Array görünce
-              // kendi kendini tekrar çağırır (recursive).
+                sch.setForeignKeyColumn(fk); 
+            } 
             schs.put(tblName, sch);
         }
 
@@ -83,25 +80,22 @@ public class JsonToSqlConverter {
     private void discoverObjectSchema(TableSchema sch, JsonObject o, String pfx, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
             String k = entry.getKey();
-            if (k.equalsIgnoreCase("id")) { // id kolonunu orijinal_id olarak değiştirir
+            if (k.equalsIgnoreCase("id")) { 
                 k = "orijinal_id";
             }
             JsonElement v = entry.getValue();
             String colName = pfx.isEmpty() ? k : pfx + "_" + k;
 
-            if (v.isJsonPrimitive() || v.isJsonNull()) { // eğer ilkel veri ise
+            if (v.isJsonPrimitive() || v.isJsonNull()) { 
                 sch.addColumn(colName, determineSqlType(v));
-            } else if (v.isJsonObject()) { // yoksa obje ise
+            } else if (v.isJsonObject()) { 
                 if (depth >= 1) {
-                    // derin nested object (2+ katman) -> alt tablo oluştur
                     String childTbl = sch.getTableName() + "_" + k;
                     discoverSchema(childTbl, v, sch.getTableName() + "_id");
                 } else {
-                    // iç içe objeleri düzleştirir
                     discoverObjectSchema(sch, v.getAsJsonObject(), colName, depth + 1);
                 }
-            } else if (v.isJsonArray()) { // yoksa array ise
-                // alt tablo oluşturur
+            } else if (v.isJsonArray()) { 
                 String childTbl = sch.getTableName() + "_" + k;
                 discoverSchema(childTbl, v, sch.getTableName() + "_id");
             }
@@ -110,7 +104,7 @@ public class JsonToSqlConverter {
 
     private String determineSqlType(JsonElement el) {
         if (el.isJsonNull()) {
-            return "VARCHAR"; // veritabanında veri yoksa VARCHAR olarak ayarlar
+            return "VARCHAR"; 
         }
         JsonPrimitive p = el.getAsJsonPrimitive();
         if (p.isNumber()) {
@@ -121,26 +115,25 @@ public class JsonToSqlConverter {
                 return "INTEGER";
             }
         } else if (p.isBoolean()) {
-            return "INTEGER"; // sqlite boolean desteklemediği için int olarak ayarlar
+            return "INTEGER"; 
         }
-        return "VARCHAR"; // sayı veya boolean değilse string olarak ayarlar
+        return "VARCHAR"; 
     }
 
     private void insertData(String tblName, JsonElement el, int pId) throws SQLException {
-        TableSchema sch = schs.get(tblName); // tablo şeması
+        TableSchema sch = schs.get(tblName); 
 
-        if (el.isJsonObject()) { // eğer obje ise
+        if (el.isJsonObject()) { 
             JsonObject o = el.getAsJsonObject();
             Map<String, Object> flat = new HashMap<>();
             Map<String, JsonElement> children = new HashMap<>();
 
-            flattenForInsert(o, "", flat, children, 0); // verileri düzleştirir
-            // tablo oluşturur
+            flattenForInsert(o, "", flat, children, 0); 
             StringBuilder sql = new StringBuilder("INSERT INTO \"").append(tblName).append("\" (");
             StringBuilder ph = new StringBuilder("VALUES (");
             List<Object> prm = new ArrayList<>();
 
-            if (sch.getForeignKeyColumn() != null && pId != -1) { // foreign key varsa ekler
+            if (sch.getForeignKeyColumn() != null && pId != -1) { 
                 sql.append("\"").append(sch.getForeignKeyColumn()).append("\", ");
                 ph.append("?, ");
                 prm.add(pId);
@@ -154,11 +147,10 @@ public class JsonToSqlConverter {
                 }
             }
 
-            // virgülleri kaldırır
             if (prm.isEmpty()) {
-                sql.setLength(sql.length() - 2); // " (" kaldır
-                ph.setLength(ph.length() - 8); // "VALUES (" kaldır
-                sql.append("DEFAULT VALUES"); // default values ekle
+                sql.setLength(sql.length() - 2); 
+                ph.setLength(ph.length() - 8); 
+                sql.append("DEFAULT VALUES"); 
             } else {
                 sql.setLength(sql.length() - 2);
                 ph.setLength(ph.length() - 2);
@@ -167,7 +159,6 @@ public class JsonToSqlConverter {
 
             int genId = dbMgr.executeInsert(sql.toString(), prm);
 
-            // alt tabloları recursive olarak ekle
             for (Map.Entry<String, JsonElement> cEntry : children.entrySet()) {
                 String childTbl = tblName + "_" + cEntry.getKey();
                 JsonElement childEl = cEntry.getValue();
@@ -175,17 +166,17 @@ public class JsonToSqlConverter {
                 if (childEl.isJsonArray()) {
                     JsonArray arr = childEl.getAsJsonArray();
                     for (JsonElement item : arr) {
-                        if (item.isJsonPrimitive() || item.isJsonNull()) { // primitive veya null ise
+                        if (item.isJsonPrimitive() || item.isJsonNull()) { 
                             insertPrimitiveArrayItem(childTbl, sch.getTableName() + "_id", genId, item);
                         } else {
-                            insertData(childTbl, item, genId); // obje ise
+                            insertData(childTbl, item, genId); 
                         }
                     }
                 } else if (childEl.isJsonObject()) {
                     insertData(childTbl, childEl, genId);
                 }
             }
-        } else if (el.isJsonPrimitive() || el.isJsonNull()) { // array ise
+        } else if (el.isJsonPrimitive() || el.isJsonNull()) { 
             insertPrimitiveArrayItem(tblName, sch.getForeignKeyColumn(), pId, el);
         }
     }
@@ -217,8 +208,6 @@ public class JsonToSqlConverter {
                     flattenForInsert(v.getAsJsonObject(), colName, flat, children, depth + 1);
                 }
             } else if (v.isJsonArray()) {
-                // Alt tablo adını düzgün oluşturmak için orijinal anahtarı sakla
-                // (tableName_key)
                 children.put(k, v);
             }
         }

@@ -5,4 +5,3 @@ public class Launcher {
         App.main(args);
     }
 }
-// sadece programı calıstırmak icin

@@ -27,7 +27,6 @@ public class MainController {
     @FXML
     private TabPane tablesTabPane;
 
-    // arayuze baglanma
     @FXML
     private TextArea queryInputArea;
 
@@ -44,11 +43,11 @@ public class MainController {
 
     @FXML
     public void initialize() { 
-        // Log alanı kaldırıldı, SQL dinleme kapatıldı
+
     }
 
     @FXML
-    public void handleLoadJson() { // JSON dosyasını yükler
+    public void handleLoadJson() { 
         FileChooser fc = new FileChooser();
         fc.setTitle("JSON dosyası yükle");
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON dosyaları", "*.json"));
@@ -99,7 +98,7 @@ public class MainController {
             String uSql = sql.trim().toUpperCase();
             if (uSql.startsWith("SELECT")) {
                 DatabaseManager.TableData data = dbMgr.executeQuery(sql);
-                // Sütun başlıklarını oluştur VE Tabloview ekle
+            
 
                 for (int i = 0; i < data.columns.size(); i++) {
                     final int colIdx = i;
@@ -129,27 +128,22 @@ public class MainController {
 
     private void processJsonFile(File f) {
         try (FileReader fr = new FileReader(f)) {
-            // once temızler
             dbMgr.resetDatabase();
 
             JsonElement rootEl = JsonParser.parseReader(fr);
 
-            // TreeView için kök öğeyi oluştur
             TreeItem<String> rootItem = new TreeItem<>(f.getName());
             populateTreeView(rootItem, rootEl);
             jsonTreeView.setRoot(rootItem);
 
-            // Dosya adından tablo adını çıkar
             String baseTbl = f.getName().replace(".json", "").replaceAll("[^a-zA-Z0-9_]", "");
             if (baseTbl.isEmpty() || Character.isDigit(baseTbl.charAt(0))) {
                 baseTbl = "table_" + baseTbl;
             }
 
-            // DB'ye dönüştür ve ekle
             JsonToSqlConverter conv = new JsonToSqlConverter();
             conv.processAndInsert(baseTbl, rootEl);
 
-            // Tabloları oluştur ve tabloview'lara ekle
             renderDatabaseTables();
             
             if (loadedFileLabel != null) {

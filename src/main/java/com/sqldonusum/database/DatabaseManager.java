@@ -15,10 +15,9 @@ public class DatabaseManager {
     private static Connection conn;
 
 
-    public Connection connect() throws SQLException { // Bağlantı yoksa açar, varsa mevcut olanı döner. performansı
-                                                      // artırır
+    public Connection connect() throws SQLException { 
         if (conn == null || conn.isClosed()) {
-            conn = DriverManager.getConnection(URL); // program sonlandıgında otomatik baglantıyı kapatır
+            conn = DriverManager.getConnection(URL); 
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
                     if (conn != null && !conn.isClosed()) {
@@ -32,7 +31,7 @@ public class DatabaseManager {
         return conn;
     }
 
-    public void executeSql(String sql) throws SQLException { // Basit SQL komutlarını calıstırır
+    public void executeSql(String sql) throws SQLException { 
         System.out.println("SQL: " + sql);
         Connection c = connect();
         try (Statement st = c.createStatement()) {
@@ -40,10 +39,7 @@ public class DatabaseManager {
         }
     }
 
-    public int executeInsert(String sql, List<Object> prm) throws SQLException { // INSERT çalıştırır ve eklenen
-                                                                                 // satırın id'sini döner. Bu id
-                                                                                 // child tablolara foreign key
-                                                                                 // olarak verilir.
+    public int executeInsert(String sql, List<Object> prm) throws SQLException { 
         System.out.println("SQL: " + sql);
         Connection c = connect();
         try (PreparedStatement pst = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -76,7 +72,7 @@ public class DatabaseManager {
         return tbls;
     }
 
-    public void resetDatabase() throws SQLException { // Veritabanını temizler
+    public void resetDatabase() throws SQLException { 
         List<String> tbls = getAllTables();
         Connection c = connect();
         try (Statement st = c.createStatement()) {
@@ -86,7 +82,7 @@ public class DatabaseManager {
         }
     }
 
-    public TableData getTableData(String tblName) throws SQLException { // Tablo içeriğini okur ve döndürür
+    public TableData getTableData(String tblName) throws SQLException { 
         TableData td = new TableData();
         String sql = "SELECT * FROM " + tblName;
 
@@ -112,7 +108,7 @@ public class DatabaseManager {
         return td;
     }
 
-    public TableData executeQuery(String sql) throws SQLException { // Genel sorgu çalıştırır (SELECT, JOIN vb.)
+    public TableData executeQuery(String sql) throws SQLException { 
         System.out.println("SQL QUERY: " + sql);
 
         TableData td = new TableData();
@@ -138,7 +134,7 @@ public class DatabaseManager {
         return td;
     }
 
-    public int executeUpdate(String sql) throws SQLException { // UPDATE, DELETE sorgularını çalıştırır.
+    public int executeUpdate(String sql) throws SQLException { 
         System.out.println("SQL UPDATE: " + sql);
 
         Connection c = connect();
