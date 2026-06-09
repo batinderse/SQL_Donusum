@@ -105,7 +105,7 @@ public class MainController {
                     TableColumn<List<Object>, String> col = new TableColumn<>(data.columns.get(i));
                     col.setCellValueFactory(cell -> {
                         Object val = cell.getValue().get(colIdx);
-                        return new SimpleStringProperty(val == null ? "NULL" : val.toString());
+                        return new SimpleStringProperty(val == null ? "" : val.toString());
                     });
                     queryResultTable.getColumns().add(col);
                 }
@@ -127,7 +127,7 @@ public class MainController {
     }
 
     private void processJsonFile(File f) {
-        try (FileReader fr = new FileReader(f)) {
+        try (FileReader fr = new FileReader(f, java.nio.charset.StandardCharsets.UTF_8)) {
             dbMgr.resetDatabase();
 
             JsonElement rootEl = JsonParser.parseReader(fr);
@@ -194,7 +194,7 @@ public class MainController {
                     TableColumn<List<Object>, String> col = new TableColumn<>(data.columns.get(i));
                     col.setCellValueFactory(cell -> {
                         Object val = cell.getValue().get(colIdx);
-                        return new SimpleStringProperty(val == null ? "NULL" : val.toString());
+                        return new SimpleStringProperty(val == null ? "" : val.toString());
                     });
                     tv.getColumns().add(col);
                 }

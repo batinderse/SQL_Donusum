@@ -77,7 +77,7 @@ public class DatabaseManager {
         Connection c = connect();
         try (Statement st = c.createStatement()) {
             for (String tbl : tbls) {
-                st.execute("DROP TABLE IF EXISTS " + tbl);
+                st.execute("DROP TABLE IF EXISTS \"" + tbl + "\"");
             }
         }
     }

@@ -49,7 +49,8 @@ public class TableSchema {
         sql.append(tblName).append("\" (\n");
 
         java.util.List<String> defs = new java.util.ArrayList<>();
-        defs.add("    id INTEGER PRIMARY KEY AUTOINCREMENT");
+        defs.add("    id INTEGER PRIMARY KEY AUTOINCREMENT"); // 2nf icin gerekli primary key , alt tabloysa ust tabloya
+                                                              // ait foreign key
         if (fkCol != null && !fkCol.isEmpty()) {
             defs.add("    \"" + fkCol + "\" INTEGER");
         }
@@ -62,7 +63,7 @@ public class TableSchema {
                 sql.append(",\n");
             }
         }
-        sql.append("\n);"); 
+        sql.append("\n);");
 
         String resSql = sql.toString();
         System.out.println("Generated CREATE TABLE SQL:\n" + resSql);

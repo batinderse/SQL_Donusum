@@ -28,7 +28,6 @@ public class JsonToSqlConverter {
 
         discoverSchema(rootTbl, rootEl, null);
 
-    
         for (TableSchema sch : schs.values()) {
             dbMgr.executeSql(sch.generateCreateTableSql());
         }
@@ -45,12 +44,12 @@ public class JsonToSqlConverter {
             } else if (rootEl.isJsonObject()) {
                 insertData(rootTbl, rootEl, -1);
             }
-            conn.commit(); 
+            conn.commit();
         } catch (SQLException e) {
-            conn.rollback(); 
+            conn.rollback();
             throw e;
         } finally {
-            conn.setAutoCommit(autoC); 
+            conn.setAutoCommit(autoC);
         }
     }
 
@@ -59,8 +58,8 @@ public class JsonToSqlConverter {
         if (sch == null) {
             sch = new TableSchema(tblName);
             if (fk != null) {
-                sch.setForeignKeyColumn(fk); 
-            } 
+                sch.setForeignKeyColumn(fk);
+            }
             schs.put(tblName, sch);
         }
 
@@ -80,23 +79,24 @@ public class JsonToSqlConverter {
     private void discoverObjectSchema(TableSchema sch, JsonObject o, String pfx, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
             String k = entry.getKey();
-            if (k.equalsIgnoreCase("id")) { 
-                k = "orijinal_id";
+            String cleanKey = k.replace(" ", "_").trim().toLowerCase();
+            if (cleanKey.equals("id")) {
+                cleanKey = "orijinal_id";
             }
             JsonElement v = entry.getValue();
-            String colName = pfx.isEmpty() ? k : pfx + "_" + k;
+            String colName = pfx.isEmpty() ? cleanKey : pfx + "_" + cleanKey;
 
-            if (v.isJsonPrimitive() || v.isJsonNull()) { 
+            if (v.isJsonPrimitive() || v.isJsonNull()) {
                 sch.addColumn(colName, determineSqlType(v));
-            } else if (v.isJsonObject()) { 
-                if (depth >= 1) {
-                    String childTbl = sch.getTableName() + "_" + k;
+            } else if (v.isJsonObject()) {
+                if (depth >= 1) { // 3nf için gerekli eger object derinliği 1den fazlaysa child tablo oluşturulur
+                    String childTbl = sch.getTableName() + "_" + cleanKey;
                     discoverSchema(childTbl, v, sch.getTableName() + "_id");
-                } else {
+                } else { // depth 0 ise aynı tabloya ekle
                     discoverObjectSchema(sch, v.getAsJsonObject(), colName, depth + 1);
                 }
-            } else if (v.isJsonArray()) { 
-                String childTbl = sch.getTableName() + "_" + k;
+            } else if (v.isJsonArray()) { // 1nf için gerekli eger dizi arrayse child tablo oluşturulur
+                String childTbl = sch.getTableName() + "_" + cleanKey;
                 discoverSchema(childTbl, v, sch.getTableName() + "_id");
             }
         }
@@ -104,7 +104,7 @@ public class JsonToSqlConverter {
 
     private String determineSqlType(JsonElement el) {
         if (el.isJsonNull()) {
-            return "VARCHAR"; 
+            return "VARCHAR";
         }
         JsonPrimitive p = el.getAsJsonPrimitive();
         if (p.isNumber()) {
@@ -115,42 +115,44 @@ public class JsonToSqlConverter {
                 return "INTEGER";
             }
         } else if (p.isBoolean()) {
-            return "INTEGER"; 
+            return "INTEGER";
         }
-        return "VARCHAR"; 
+        return "VARCHAR";
     }
 
     private void insertData(String tblName, JsonElement el, int pId) throws SQLException {
-        TableSchema sch = schs.get(tblName); 
+        TableSchema sch = schs.get(tblName);
 
-        if (el.isJsonObject()) { 
+        if (el.isJsonObject()) {
             JsonObject o = el.getAsJsonObject();
             Map<String, Object> flat = new HashMap<>();
             Map<String, JsonElement> children = new HashMap<>();
 
-            flattenForInsert(o, "", flat, children, 0); 
+            flattenForInsert(o, "", flat, children, 0);
             StringBuilder sql = new StringBuilder("INSERT INTO \"").append(tblName).append("\" (");
             StringBuilder ph = new StringBuilder("VALUES (");
             List<Object> prm = new ArrayList<>();
 
-            if (sch.getForeignKeyColumn() != null && pId != -1) { 
+            if (sch.getForeignKeyColumn() != null && pId != -1) {
                 sql.append("\"").append(sch.getForeignKeyColumn()).append("\", ");
                 ph.append("?, ");
                 prm.add(pId);
             }
 
             for (Map.Entry<String, Object> entry : flat.entrySet()) {
-                if (sch.getColumns().containsKey(entry.getKey())) {
-                    sql.append("\"").append(entry.getKey()).append("\", ");
-                    ph.append("?, ");
-                    prm.add(entry.getValue());
+                String cleanKey = entry.getKey();
+                if (!sch.getColumns().containsKey(cleanKey)) {
+                    continue;
                 }
+                sql.append("\"").append(cleanKey).append("\", ");
+                ph.append("?, ");
+                prm.add(entry.getValue());
             }
 
             if (prm.isEmpty()) {
-                sql.setLength(sql.length() - 2); 
-                ph.setLength(ph.length() - 8); 
-                sql.append("DEFAULT VALUES"); 
+                sql.setLength(sql.length() - 2);
+                ph.setLength(ph.length() - 8);
+                sql.append("DEFAULT VALUES");
             } else {
                 sql.setLength(sql.length() - 2);
                 ph.setLength(ph.length() - 2);
@@ -162,21 +164,21 @@ public class JsonToSqlConverter {
             for (Map.Entry<String, JsonElement> cEntry : children.entrySet()) {
                 String childTbl = tblName + "_" + cEntry.getKey();
                 JsonElement childEl = cEntry.getValue();
-                
+
                 if (childEl.isJsonArray()) {
                     JsonArray arr = childEl.getAsJsonArray();
                     for (JsonElement item : arr) {
-                        if (item.isJsonPrimitive() || item.isJsonNull()) { 
+                        if (item.isJsonPrimitive() || item.isJsonNull()) {
                             insertPrimitiveArrayItem(childTbl, sch.getTableName() + "_id", genId, item);
                         } else {
-                            insertData(childTbl, item, genId); 
+                            insertData(childTbl, item, genId);
                         }
                     }
                 } else if (childEl.isJsonObject()) {
                     insertData(childTbl, childEl, genId);
                 }
             }
-        } else if (el.isJsonPrimitive() || el.isJsonNull()) { 
+        } else if (el.isJsonPrimitive() || el.isJsonNull()) {
             insertPrimitiveArrayItem(tblName, sch.getForeignKeyColumn(), pId, el);
         }
     }
@@ -185,11 +187,12 @@ public class JsonToSqlConverter {
             Map<String, JsonElement> children, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
             String k = entry.getKey();
-            if (k.equalsIgnoreCase("id")) {
-                k = "orijinal_id";
+            String cleanKey = k.replace(" ", "_").trim().toLowerCase();
+            if (cleanKey.equals("id")) {
+                cleanKey = "orijinal_id";
             }
             JsonElement v = entry.getValue();
-            String colName = pfx.isEmpty() ? k : pfx + "_" + k;
+            String colName = pfx.isEmpty() ? cleanKey : pfx + "_" + cleanKey;
 
             if (v.isJsonPrimitive()) {
                 JsonPrimitive p = v.getAsJsonPrimitive();
@@ -203,12 +206,12 @@ public class JsonToSqlConverter {
                 flat.put(colName, null);
             } else if (v.isJsonObject()) {
                 if (depth >= 1) {
-                    children.put(k, v);
+                    children.put(cleanKey, v);
                 } else {
                     flattenForInsert(v.getAsJsonObject(), colName, flat, children, depth + 1);
                 }
             } else if (v.isJsonArray()) {
-                children.put(k, v);
+                children.put(cleanKey, v);
             }
         }
     }
