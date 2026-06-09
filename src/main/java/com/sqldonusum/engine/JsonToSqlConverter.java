@@ -22,15 +22,26 @@ public class JsonToSqlConverter {
         this.dbMgr = new DatabaseManager();
         this.schs = new HashMap<>();
     }
+    private String sanitizeIdentifier(String key) {
+    return key.replaceAll("[^a-zA-Z0-9_]", "_");
+}
 
     public void processAndInsert(String rootTbl, JsonElement rootEl) throws SQLException {
         schs.clear();
+        dbMgr.resetDatabase();
 
         discoverSchema(rootTbl, rootEl, null);
 
     
         for (TableSchema sch : schs.values()) {
             dbMgr.executeSql(sch.generateCreateTableSql());
+            for (Map.Entry<String, String> col : sch.getColumns().entrySet()) {
+                try {
+                    dbMgr.executeSql("ALTER TABLE \"" + sch.getTableName() + 
+                        "\" ADD COLUMN \"" + col.getKey() + "\" " + col.getValue());
+                } catch (SQLException e) {
+                }
+            }
         }
 
         java.sql.Connection conn = dbMgr.connect();
@@ -79,7 +90,7 @@ public class JsonToSqlConverter {
 
     private void discoverObjectSchema(TableSchema sch, JsonObject o, String pfx, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
-            String k = entry.getKey();
+            String k = sanitizeIdentifier(entry.getKey());
             if (k.equalsIgnoreCase("id")) { 
                 k = "orijinal_id";
             }
@@ -184,7 +195,7 @@ public class JsonToSqlConverter {
     private void flattenForInsert(JsonObject o, String pfx, Map<String, Object> flat,
             Map<String, JsonElement> children, int depth) {
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) {
-            String k = entry.getKey();
+            String k = sanitizeIdentifier(entry.getKey());
             if (k.equalsIgnoreCase("id")) {
                 k = "orijinal_id";
             }

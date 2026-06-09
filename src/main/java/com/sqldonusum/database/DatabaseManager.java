@@ -77,14 +77,14 @@ public class DatabaseManager {
         Connection c = connect();
         try (Statement st = c.createStatement()) {
             for (String tbl : tbls) {
-                st.execute("DROP TABLE IF EXISTS " + tbl);
+                st.execute("DROP TABLE IF EXISTS \"" + tbl + "\"");
             }
         }
     }
 
     public TableData getTableData(String tblName) throws SQLException { 
         TableData td = new TableData();
-        String sql = "SELECT * FROM " + tblName;
+        String sql = "SELECT * FROM \"" + tblName + "\"";
 
         Connection c = connect();
         try (Statement st = c.createStatement();
